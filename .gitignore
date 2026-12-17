@@ -1,0 +1,10 @@
+.stackplus-review/
+node_modules/
+__pycache__/
+*.log
+*.aux
+*.out
+*.key
+*.pem
+*.env*
+.DS_Store

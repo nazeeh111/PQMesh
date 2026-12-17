@@ -1,0 +1,254 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{amsmath,booktabs}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{1em}
+\setlength{\parskip}{3pt}
+\raggedbottom
+\title{\vspace{-2em}When Independent Tuning Exceeds Memory\\[3pt]
+\large A Controlled Study of Post-Quantum Handshakes on Sleepy Links}
+\author{Anonymous}
+\date{}
+\begin{document}
+\maketitle
+\vspace{-2em}
+\begin{abstract}
+A sender can afford a deeper queue, a receiver can afford a parsed key, and
+neither may be able to afford both at once. We test this interaction in a
+synthetic study of mutually authenticated datagram handshakes. Under a
+frozen decision rule, joint search reduces mean time capped at 30 seconds
+by 49.71\% relative to combining isolated settings. Of 3,072 attempts with
+the isolated settings, 1,152 fail a memory check. A sequential search
+that accounts for earlier choices finds exactly the joint configuration.
+A separate host implementation exercises packet loss across key rotation.
+The study supports checking composed storage demand. It establishes
+neither a unique search advantage nor performance on a radio.
+\end{abstract}
+\section{Question and scope}
+Commey models the growth of post-quantum CASE messages and the
+interaction of retransmissions with Thread delivery times \cite{case}.
+We ask a different question. Given a fixed DTLS authentication exchange,
+can individually attractive choices compose within the same memory bound?
+A failed admission must count against a policy even though it sends no
+handshake bytes. Omitting such trials can reverse a conclusion.
+
+We separate three objects. A pair of host endpoints executes cryptography
+and processes datagrams. An exhaustive finite model checks state transitions
+under ideal authentication. A discrete-time simulator evaluates transmission
+and provisioning costs. Only the last supplies latency estimates. None
+implements a complete Thread network. The experimental profile targets
+UDP over IPv6 on OpenThread and uses the record and transcript conventions
+of DTLS 1.3 and TLS 1.3 \cite{dtls,tls}.
+
+\section{Exchange and trust}
+An administrator installs a unique signing key per role, the expected
+peer's exact raw public key, and a persistent monotone generation.
+The identity is the role and pinned key in that provisioning domain.
+The client offers only ML-KEM-768, ML-DSA-44, AES-128-GCM with SHA-256,
+both raw-key certificate types and a generation-specific application
+protocol. ML-KEM and ML-DSA follow FIPS 203 and 204 \cite{kem,dsa}
+with the experimental TLS encodings \cite{kd,sd}. No certificate
+chain, ticket, early data or classical fallback is used.
+
+\newpage
+\section{State and security argument}
+The client creates a fresh encapsulation key and random. The server
+challenges it with a random 32-byte cookie tied to one connected tuple.
+Only an exact second hello with that cookie triggers encapsulation and
+signing. Let $H$ denote SHA-256 and $M$ the TLS handshake encoding.
+The transcript after the retry begins with
+\[
+ T=M(254,H(M(\mathrm{CH}_1)))\ \Vert\ M(\mathrm{HRR})\
+       \Vert\ M(\mathrm{CH}_2)\ \Vert\ M(\mathrm{SH}).
+\]
+Fragment metadata is excluded. Each complete message enters once, in
+order. A conflicting overlap aborts. The server sends encrypted extensions,
+a certificate request, its key, a role-specific signature and Finished.
+The client checks these before returning its own three authenticators.
+Both signatures bind their respective transcript prefixes. The paired
+server acknowledges the client's Finished under application keys only
+after all checks. This convention is stronger than generic receipt of
+a DTLS ACK, which can cover buffered data.
+
+\paragraph{Confidentiality.}
+Assume honest, isolated endpoints, unpredictable coins, secure key
+encapsulation, HKDF separation and nonce-respecting authenticated
+encryption. Passive observers should learn lengths, timing and clear
+hellos, including the generation. Fresh per-direction secrets and record
+numbers separate protected payloads. Active protection additionally
+depends on the authentication checks below. No claim is made for data
+sent before peer verification.
+
+\paragraph{Authentication.}
+Assume unforgeable signatures, collision resistance, sound Finished
+verification, exclusive pins and rollback-resistant provisioning.
+Changing the negotiated context or substituting a key changes a checked
+message or its signed prefix. Replaying a valid old flight requires the
+fresh context to match. A record identifier can deliver data once per
+association. End-to-end application transactions spanning restarts need
+their own durable identifiers.
+
+\paragraph{Forward secrecy.}
+Later theft of signing keys alone should not expose earlier encapsulated
+secrets if ephemeral private material, shared secrets and traffic keys
+are erased and earlier randomness remains hidden. A garbage-collected
+host cannot demonstrate erasure. This is a conditional argument, not a
+reduction or an implementation guarantee.
+
+\paragraph{Progress.}
+A reachable peer may still consume the admitted slot. Deadlines and retry
+bounds permit failure. If credentials remain stable, timers advance, and
+each flight arrives in usable order within the budgets, the finite flight
+sequence completes. Loss of the last ACK requires a freshly sealed retry.
+Persistent interference or a stale initial challenge can force a restart.
+
+\newpage
+\section{Frozen experiment}
+A policy $x=(f,r,q,o,c)$ chooses fragment body bytes, base timeout in
+milliseconds, packets per wake, overlapping pin parsing and retaining
+parsed pins. The grid is
+\[
+ \{96,224,416\}\times\{400,1200\}\times\{2,6\}\times\{0,1\}^2 .
+\]
+All alternatives send both full credentials. Given a valid parsed hit
+$h$, the modeled live reservation in bytes is
+\begin{equation}
+ R=2048+4963+q(f+34)+1334c+1536o(1-h).
+\end{equation}
+This assumes shared flight storage and excludes stack, crypto workspace,
+radio buffers and runtime. Reject if $R$ exceeds the arena. It is an
+assumed cost function for a future implementation.
+
+Baseline B uses $(224,1200,2,0,0)$. I combines the best individual changes
+from B. J searches all 48 combinations. Exploratory G updates one coordinate
+at a time until stable. Exploratory F reduces I's queue to two on overflow.
+Selection minimizes mean capped time, breaking ties by transmitted bytes
+then tuple order. Training uses 20 traces each on one and three hops with
+60 and 160 ms polls, 12,288 and 10,240 bytes and unit and double work
+cost respectively. Each trace covers all four credential states.
+
+Held-out cells cross two or four serial hops, 80 or 200 ms polls, and
+11,264 or 13,312 bytes paired with work factors 1.25 or 2.5. Each cell
+has 96 independent seeded traces shared across policies and modes. Each
+80-byte quantum occupies 4 ms per hop. Residual erasure is $1/256$,
+rising to $16/256$ in bad 500 ms blocks drawn with probability $24/256$.
+Whole-flight retries double the timer. The model retains received pieces
+and idealizes timeout knowledge. It omits parent contention and simultaneous
+timers. Provision, miss and rotation cost 500, 350 and 700 ms plus
+handshake work. Warm attempts have a prior opportunity to retain a pin.
+Recovery interrupts the server flight and replaces both identities.
+
+Let $Y_x$ be time through confirmation, assigned 30 s for any failure,
+and $A_x$ the completion indicator. The primary contrasts are
+\[
+ D=1-\overline{Y}_J/\overline{Y}_I,\qquad
+ C=\overline{A}_J-\overline{A}_I .
+\]
+We resample paired traces within each fixed cell, keeping four modes
+together, for 2,000 percentile bootstrap draws. The frozen rule requires
+lower 95\% interval endpoints of at least 0.05 and zero respectively,
+with no pooled mode losing completions. Uncertainty excludes model error.
+
+\newpage
+\section{Results}
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+&Success&Reject&Mean&Median&p95&p99&Bytes&Peak\\
+\midrule
+B&2881&0&15.824&14.454&26.445&29.082&27492&7527\\
+I&1918&1152&16.213&7.001&15.914&22.304&16622&12581\\
+J, G&3069&0&8.154&7.193&16.113&22.178&25615&9711\\
+F&3063&0&8.622&7.869&16.534&22.564&25601&12581\\
+\bottomrule
+\end{tabular}\\[3pt]
+Table 1. Each policy has 3,072 attempts. Means include failures.
+Quantiles in seconds condition on success. Bytes are mean UDP payload
+sent and peak is maximum reserved bytes.
+\end{center}
+The rule passes with $D=49.71\%$ (95\% interval 49.08--50.34\%)
+and $C=37.47$ percentage points (37.34--37.57).
+I and J both select $(416,400,6)$ for transport. Only I selects both
+parsing options. Cold overlap and retention together exceed the smaller
+arena by 1,317 bytes. Removing this feasibility problem with G eliminates
+the difference exactly. F times out nine times and J three times.
+Conditional median latency actually favors I among its selected survivors.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Mode&I success&J success&J mean&J p95&J bytes&J KEM\\
+\midrule
+First&384&768&7.658&15.478&23677&3.00\\
+Warm&767&768&7.342&15.220&24065&3.00\\
+Miss&383&767&7.556&14.385&23888&3.00\\
+Recovery&384&766&10.061&18.054&30830&5.00\\
+\bottomrule
+\end{tabular}\\[3pt]
+Table 2. Each mode has 768 attempts. KEM counts key generation,
+encapsulation and decapsulation at both ends per attempt.
+\end{center}
+
+J averages 2.25 signatures and 2.00 verifications, compared with 1.50
+and 1.25 for I including rejections. Mean setup traffic is 2,049 bytes
+for J outside UDP. A cache hit cannot replace a signature. The higher
+recovery cost reflects work abandoned at the generation change.
+
+\section{Independent checks and interpretation}
+The finite model visits 13,235 states and 25,122 changing transitions
+with one interruption and rotation per side. Historical logical messages
+remain replayable. All 168 eligible restart states admit a specified
+successful schedule. Six injected faults violate checks. This is bounded
+evidence for the abstraction. No refinement proof connects it to code.
+
+\newpage
+\section{Implementation evidence and limitations}
+The host uses Node.js 24.14.0 with OpenSSL 3.5.5. In a deterministic
+fault schedule with fresh random keys we discard one fragment before
+rotation, then reorder and lose another fragment, replay old ciphertext
+and lose a confirmation. Both replaced handles close. Both new endpoints
+agree on a transcript and exchange protected data. A duplicate sample
+delivers once. In total, 162 in-process datagrams carry 36,488 bytes
+including deliberate replays. There is no radio or socket timing in this
+observation. The captured run's process high-water mark includes both
+endpoints, the runtime and the recorder.
+
+The simulator approximates message lengths and scheduling. For example,
+the encoded first hello is 1,290 bytes versus 1,280 modeled. Even a small
+change can move a fragmentation boundary. A source check of wolfSSL
+5.9.4 found C-string length handling incompatible with the embedded zeros
+in our binary generation label on the inspected ALPN path. We report no
+matched wolfSSL runtime comparison. Exact extension order, restricted
+records and delayed confirmation further limit interoperability.
+
+Independent automated review exposed a generation rollback after a failed
+update, premature cache insertion and a record-limit exception. Regression
+tests cover the corrections. These checks do not establish production
+security. NIST planning notes signal potential updates to both standards.
+Spreadsheet-level disposition and provider conformance remain open.
+Device RAM, physical energy, actual parent queues and link behavior need
+measurement before the ranking can guide deployment. The defensible
+engineering conclusion is to check the total reservation after every
+choice, including a change in credential state.
+
+\begin{thebibliography}{9}\small
+\bibitem{case} D. Commey. Post-Quantum Session Establishment for Matter
+over Thread: Message Size, Transport, and Protocol Options.
+\href{https://arxiv.org/abs/2610.13026}{arXiv:2610.13026}, 2026.
+\bibitem{dtls} E. Rescorla, H. Tschofenig and N. Modadugu. The Datagram
+Transport Layer Security (DTLS) Protocol Version 1.3.
+\href{https://www.rfc-editor.org/rfc/rfc9147}{RFC 9147}, 2022.
+\bibitem{tls} E. Rescorla. The Transport Layer Security (TLS) Protocol
+Version 1.3. \href{https://www.rfc-editor.org/rfc/rfc9846}{RFC 9846}, 2026.
+\bibitem{kem} NIST. Module-Lattice-Based Key-Encapsulation Mechanism
+Standard. \href{https://doi.org/10.6028/NIST.FIPS.203}{FIPS 203}, 2024.
+\bibitem{dsa} NIST. Module-Lattice-Based Digital Signature Standard.
+\href{https://doi.org/10.6028/NIST.FIPS.204}{FIPS 204}, 2024.
+\bibitem{kd} IETF TLS WG. ML-KEM Post-Quantum Key Agreement for TLS 1.3.
+\href{https://datatracker.ietf.org/doc/draft-ietf-tls-mlkem/11/}{draft-ietf-tls-mlkem-11}, work in progress.
+\bibitem{sd} IETF TLS WG. Use of ML-DSA in TLS 1.3.
+\href{https://datatracker.ietf.org/doc/draft-ietf-tls-mldsa/06/}{draft-ietf-tls-mldsa-06}, work in progress.
+\end{thebibliography}
+\end{document}

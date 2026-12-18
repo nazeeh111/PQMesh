@@ -50,4 +50,6 @@ Across 3,072 simulated attempts per policy, joint search completed 3,069 versus 
 |Correctness|[13,235-state model](model/README.md) · [fault sweep](test/drop.test.mjs) · [synthetic vector](test/vector.json)|
 |Paper|[PDF](paper/main.pdf) · [LaTeX](paper/main.tex) · compile twice with pdflatex main.tex in paper/|
 
+Cite the paper at the permanent Zenodo DOI [https://doi.org/10.5281/zenodo.25341089](https://doi.org/10.5281/zenodo.25341089), with software metadata in [CITATION.cff](CITATION.cff).
+
 The [independent Python calculation](test/vector.py) covers the synthetic key schedule. The record vector is a host regression fixture. No live secrets are distributed. [MIT license](LICENSE).

@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata from this file."
+title: "PQMesh"
+type: software
+authors:
+  - family-names: "Abdul-Hadi"
+    given-names: "Nazeeh"
+    orcid: "https://orcid.org/0009-0002-8713-2577"
+repository-code: "https://github.com/nazeeh111/PQMesh"
+version: "0.1.0"
+date-released: "2026-12-17"
+license: MIT
+abstract: "PQMesh provides experimental mutually authenticated post-quantum DTLS 1.3 endpoints and reproducible sleepy-link experiments for Thread."
+keywords:
+  - "post-quantum cryptography"
+  - "DTLS 1.3"
+  - "Thread"
+  - "sleepy links"
+preferred-citation:
+  type: article
+  title: "When Independent Tuning Exceeds Memory: A Controlled Study of Post-Quantum Handshakes on Sleepy Links"
+  authors:
+    - family-names: "Abdul-Hadi"
+      given-names: "Nazeeh"
+      orcid: "https://orcid.org/0009-0002-8713-2577"
+  doi: "10.5281/zenodo.25341089"
+  year: 2026
+  publisher:
+    name: "Zenodo"
